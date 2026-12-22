@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -47,10 +48,14 @@ public class MainActivity extends Activity implements SensorEventListener {
     private final float[] g = new float[3];
     private String spinNow = "";
     private long tiltT;
+    private ClipboardManager clip;
+    private String shared = "";
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        clip = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (state == null) take(getIntent());
         // The gravity sensor ignores bumps and shakes; plain accelerometers get smoothed by hand below.
         sensors = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         if (sensors != null) {
@@ -95,6 +100,23 @@ public class MainActivity extends Activity implements SensorEventListener {
         });
         web.addJavascriptInterface(new Bridge(), "Native");
         web.loadUrl("file:///android_asset/www/index.html");
+    }
+
+    /** Another app shared some text with the game: it may be a friend's challenge. */
+    private boolean take(Intent i) {
+        if (i == null || !Intent.ACTION_SEND.equals(i.getAction()) || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return false;
+        CharSequence t = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        if (t == null || t.length() == 0) return false;
+        synchronized (this) { shared = t.length() > 100000 ? t.subSequence(0, 100000).toString() : t.toString(); }
+        return true;
+    }
+
+    private synchronized String takeShared() { String t = shared; shared = ""; return t; }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        // The text itself is fetched by the page, so nothing from outside is ever run as code.
+        if (take(i)) js("HH.shared(Native.shared())");
     }
 
     /** Draws behind the system bars; every screen in the game is dark at the edges. */
@@ -239,7 +261,20 @@ public class MainActivity extends Activity implements SensorEventListener {
             Uri u = new Uri.Builder().scheme("content").authority(getPackageName() + ".share").appendPath(f.getName()).build();
             Intent i = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             i.setClipData(ClipData.newRawUri(name, u));
-            launch(Intent.createChooser(i, "Share your mountain"));
+            launch(Intent.createChooser(i, "Share your print"));
+        }
+        @JavascriptInterface public void shareText(String text) {
+            launch(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Challenge a friend"));
+        }
+        /** Text another app shared with the game, once. */
+        @JavascriptInterface public String shared() { return takeShared(); }
+        /** Only called when the player taps Paste a challenge. */
+        @JavascriptInterface public String paste() {
+            try {
+                ClipData c = clip == null ? null : clip.getPrimaryClip();
+                CharSequence t = c == null || c.getItemCount() == 0 ? null : c.getItemAt(0).coerceToText(MainActivity.this);
+                return t == null ? "" : t.length() > 100000 ? t.subSequence(0, 100000).toString() : t.toString();
+            } catch (RuntimeException e) { return ""; }
         }
     }
 }

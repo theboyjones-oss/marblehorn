@@ -27,5 +27,8 @@ export const Snd = {
   splash(v) { if (!this.c) return; const t = this.c.currentTime; this.hit(t, 0.5, 0.3 * v, 700); this.hit(t + 0.04, 0.35, 0.2 * v, 2400); for (let i = 0; i < 5; i++) { const o = this.tone(420 + Math.random() * 500, t + 0.12 + i * 0.07, 0.1, 0.09 * v); if (o) o.frequency.exponentialRampToValueAtTime(1100 + Math.random() * 600, t + 0.2 + i * 0.07); } },
   drop() { if (!this.c) return; const o = this.tone(900, this.c.currentTime, 0.9, 0.09, 'sine', 1); if (o) o.frequency.exponentialRampToValueAtTime(190, this.c.currentTime + 0.85); },
   end(win) { if (this.c) (win ? [523, 659, 784, 1047, 1319] : [392, 349, 311, 196]).forEach((f, i) => this.tone(f, this.c.currentTime + i * 0.11, 0.8, 0.13, 'triangle', 1)); },
+  drip(k) { if (!this.c) return; const t = this.c.currentTime, o = this.tone(420 + 420 * k, t, 0.13, 0.16); if (o) o.frequency.exponentialRampToValueAtTime(900 + 900 * k, t + 0.09); },
+  squirt(v) { if (!this.c) return; const t = this.c.currentTime; this.hit(t, 0.32, 0.26 * v, 1500); this.hit(t + 0.05, 0.4, 0.16 * v, 500); const o = this.tone(760, t, 0.34, 0.16 * v, 'triangle'); if (o) o.frequency.exponentialRampToValueAtTime(150, t + 0.3); for (let i = 0; i < 4; i++) { const q = this.tone(300 + Math.random() * 300, t + 0.14 + i * 0.05, 0.08, 0.08 * v); if (q) q.frequency.exponentialRampToValueAtTime(900 + Math.random() * 500, t + 0.2 + i * 0.05); } },
+  chime(n, at) { if (!this.c) return; const f = 523.25 * Math.pow(2, [0, 2, 4, 5, 7, 9, 11, 12][n] / 12), t = at || this.c.currentTime; this.tone(f, t, 1.1, 0.26, 'sine', 1); this.tone(f * 2.76, t, 0.32, 0.07, 'sine', 1); this.tone(f * 5.4, t, 0.1, 0.035, 'sine'); },
   tick(hi) { if (this.c) this.tone(hi ? 880 : 440, this.c.currentTime, 0.25, 0.2, 'triangle', 1); }
 };
