@@ -1,0 +1,4 @@
+Marblehorn uses:
+three.js, Copyright 2010-2026 Three.js Authors, MIT licence (https://threejs.org)
+Shrikhand, Copyright 2015 Jonathan Pinhorn, SIL Open Font Licence 1.1
+Figtree, Copyright 2022 The Figtree Project Authors, SIL Open Font Licence 1.1
