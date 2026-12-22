@@ -1,6 +1,8 @@
 /* A marble run in three dimensions, and everything that rolls on it. No graphics here, so it can be tested on its own. */
 import { clamp, lerp, ss, rng, shape, quiet, spot, PART } from './plan.js';
-export const RAD = 0.62, LIP = 4.2, STEP = 1.5, G = 16, GRADE = 0.15, LOOP = 7.6;
+export const RAD = 0.62, LIP = 4.2, SAFE = LIP - 0.34, STEP = 1.5, G = 16, GRADE = 0.15, LOOP = 7.6;
+/* What hitting the barrier costs: the least and most speed lost, and how long before you can push on again. */
+export const BUMP = { a: 0.34, b: 0.72, t: 1.1 };
 const LOOPLEN = 2 * Math.PI * LOOP, SIDE = LIP * 2 + 2.6;
 
 /* The chute is a shallow gutter: nearly flat in the middle, steep at the lips. */
@@ -49,7 +51,7 @@ export function build(pts, seed, o) {
   T.at = (s, d, h) => { const p = T.pos(s), r = T.right(s), u = T.up(s), y = dip(d) * (1 - T.flat(s)) + (h || 0); return [p[0] + r[0] * d + u[0] * y, p[1] + r[1] * d + u[1] * y, p[2] + r[2] * d + u[2] * y]; };
   // corners, with the speed each can be taken at
   T.corners = S.corners.map(c => ({ ...c, a: T.toRun(c.a), b: T.toRun(c.b), apex: T.toRun(c.apex) })); const vm = new Float64Array(n); for (let i = 0; i < n; i++) { let k = 0; for (let j = -4; j <= 4; j++) k = Math.max(k, Math.abs(K[clamp(i + j, 0, n - 1)])); vm[i] = Math.min(46, Math.sqrt(18.5 / Math.max(k, 1e-4))); } T.vAt = s => mix(vm, s);
-  // quieter bits get boost pads, brass pegs and stretches with no sides
+  // quieter bits get boost pads, brass pegs and flat, open stretches
   const busy = (a, b) => T.jumps.some(j => a < j.s + j.gap + 32 && b > j.s - 24) || T.loops.some(l => a < l.s + l.len + 12 && b > l.s - 34), calm = (a, b) => { for (let s = a; s < b; s += 3) if (Math.abs(T.kap(s)) > 1 / 170) return false; return !busy(a, b); };
   for (const l of T.loops) T.pads.push({ s: l.s - 26, d: 0, wide: 1 }); let last = 60; for (let s = 90; s < T.len - 120; s += 7) { if (s - last < 70) continue; const r = rnd(); if (r < 0.14 + 0.12 * diff && calm(s - 6, s + 48)) { T.open.push([s, s + 26 + 16 * diff]); last = s + 40; } else if (r < 0.42 && diff > 0.12 && calm(s - 4, s + 40)) { const m = 2 + Math.round(diff * 2), sg = rnd() < 0.5 ? 1 : -1; for (let i = 0; i < m; i++) T.pegs.push({ s: s + 4 + i * 10, d: sg * (i & 1 ? -1 : 1) * (0.7 + rnd() * 1.3) }); last = s + m * 10; } else if (r < 0.75 && calm(s - 2, s + 20)) { T.pads.push({ s, d: (rnd() - 0.5) * 4.2 }); last = s - 20; } }
   // the sheet of ink far below follows the general slope
@@ -60,30 +62,33 @@ export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * 
 
 /* steer -1 left to 1 right, gas -1 back to 1 forward. s is along the run, d across it, v and w the speeds in those directions. */
 export class Marble {
-  constructor(T, o) { this.T = T; Object.assign(this, { s: T.start, d: 0, v: 0, w: 0, steer: 0, gas: 0, help: 0.5, f: 1, y: 0, vy: 0, air: false, airT: 0, fell: 0, ghost: 0, t: 0, draft: 0, boost: 0, edge: 0, falls: 0, top: 0, done: '' }, o || {}); this.place(); }
-  place() { if (this.fell > 0) return; this.p = this.T.at(this.s, this.d, RAD); if (this.air) this.p[1] = this.y; }
+  constructor(T, o) { this.T = T; Object.assign(this, { s: T.start, d: 0, v: 0, w: 0, steer: 0, gas: 0, help: 0.5, f: 1, y: 0, vy: 0, air: false, airT: 0, hop: 0, hv: 0, hit: 0, daze: 0, fell: 0, ghost: 0, t: 0, draft: 0, boost: 0, falls: 0, top: 0, done: '' }, o || {}); this.place(); }
+  place() { if (this.fell > 0) return; this.p = this.T.at(this.s, this.d, RAD + this.hop); if (this.air) this.p[1] = this.y; }
   step(dt) {
-    const T = this.T, ev = []; this.t += dt; this.ghost = Math.max(0, this.ghost - dt); this.boost = Math.max(0, this.boost - dt);
-    if (this.fell > 0) { this.fell -= dt; const p = this.p, q = this.fv; q[1] -= 22 * dt; for (let i = 0; i < 3; i++) p[i] += q[i] * dt; if (!this.wet && p[1] < T.ink(p[2])) { this.wet = true; ev.push(['splash', p.slice()]); } if (this.fell <= 0) { this.s = this.back; this.d = this.w = 0; this.v = 13; this.air = false; this.edge = 0; this.ghost = 1.3; this.place(); ev.push(['back']); } return ev; }
-    const gas = this.done ? -0.9 : clamp(this.gas, -1, 1), st = this.done ? 0 : clamp(this.steer, -1, 1), fy = T.fwd(this.s)[1], loop = T.loopAt(this.s), open = T.openAt(this.s); let v = this.v, w = this.w;
+    const T = this.T, ev = []; this.t += dt; this.ghost = Math.max(0, this.ghost - dt); this.hit = Math.max(0, this.hit - dt); this.daze = Math.max(0, this.daze - dt); this.boost = Math.max(0, this.boost - dt);
+    if (this.fell > 0) { this.fell -= dt; const p = this.p, q = this.fv; q[1] -= 22 * dt; for (let i = 0; i < 3; i++) p[i] += q[i] * dt; if (!this.wet && p[1] < T.ink(p[2])) { this.wet = true; ev.push(['splash', p.slice()]); } if (this.fell <= 0) { this.s = this.back; this.d = this.w = 0; this.v = 13; this.air = false; this.hop = this.hv = 0; this.ghost = 1.3; this.place(); ev.push(['back']); } return ev; }
+    const gas = this.done ? -0.9 : clamp(this.gas, -1, this.daze > 0 ? -0.1 : 1), st = this.done ? 0 : clamp(this.steer, -1, 1), fy = T.fwd(this.s)[1], loop = T.loopAt(this.s), open = T.openAt(this.s); let v = this.v, w = this.w;
     if (!this.air) {
       const c = 0.0042 / (this.f * this.f); let a = -G * 0.72 * fy + (gas > 0 ? 5.6 : 9) * gas - c * v * v - 0.25 + this.draft * 2.6 + (this.boost > 0 ? 10 : 0) - Math.abs(lean(this.d)) * (open ? 0 : 0.5); if (v < 13 && gas > -0.3) a += (13 - v) * 0.5; v += a * dt; const least = this.done ? 0 : loop ? 11 : 6 * Math.min(1, this.t); v = Math.max(least, v);
-      const k = T.kap(this.s); let b = st * 13 - k * v * v + G * Math.sin(T.bank(this.s)) * 0.9 - (open ? 0 : G * lean(this.d)); b -= this.help * (this.d * 1.1 + w * 0.9) * (1 - 0.6 * Math.abs(st)); if (loop) b -= this.d * 6 + w * 3; w = (w + b * dt) * Math.exp(-dt * 0.55);
+      const k = T.kap(this.s); let b = st * (this.hop > 0 ? 7 : 13) - k * v * v + G * Math.sin(T.bank(this.s)) * 0.9 - (open ? 0 : G * lean(this.d)); b -= this.help * (this.d * 1.1 + w * 0.9) * (1 - 0.6 * Math.abs(st)); if (loop) b -= this.d * 6 + w * 3; w = (w + b * dt) * Math.exp(-dt * 0.55);
       if (this.done) { w *= Math.exp(-dt * 2); }
     }
     this.v = v; this.w = w; this.top = Math.max(this.top, v); const s0 = this.s; this.s += v * dt / clamp(1 - T.kap(this.s) * this.d, 0.6, 1.5); this.d += w * dt; if (this.s > T.len - 4) { this.s = T.len - 4; this.v = 0; }
-    if (!this.air) for (const j of T.jumps) if (s0 <= j.s && this.s > j.s) { this.air = true; this.airT = 0; this.y = T.at(j.s, this.d, RAD)[1]; this.vy = T.fwd(j.s - 0.4)[1] * v; ev.push(['jump', j]); }
+    // a hop off the barrier: a little bounce above the track, while still rolling along it
+    if (this.hop > 0 || this.hv > 0) { this.hv -= 24 * dt; this.hop += this.hv * dt; if (this.hop <= 0) { const q = -this.hv; this.hop = 0; this.hv = q > 3.4 ? q * 0.36 : 0; if (q > 1.5) ev.push(['touch', q]); } }
+    // the padded barrier down each side: it throws you back in, and costs you speed
+    if (Math.abs(this.d) > SAFE) { const g = Math.sign(this.d), out = this.w * g; this.d = g * SAFE; if (out > 0) { const f = clamp(out / 9, 0, 1); if (this.hit <= 0 && out > 0.8) { this.hit = 0.3; this.v = Math.min(this.v, Math.max(6, this.v * (1 - lerp(BUMP.a, BUMP.b, f)))); this.daze = BUMP.t * (0.5 + 0.5 * f); this.w = -g * lerp(2.4, 4.6, f); if (!loop && !this.air) this.hv = lerp(3.6, 6.4, f); this.boost = 0; ev.push(['barrier', lerp(0.35, 1, f)]); } else { this.w = -g * out * 0.2; this.v = Math.min(this.v, Math.max(6, this.v - 5 * dt)); } } }
+    if (!this.air) for (const j of T.jumps) if (s0 <= j.s && this.s > j.s) { this.air = true; this.airT = 0; this.y = T.at(j.s, this.d, RAD + this.hop)[1]; this.vy = T.fwd(j.s - 0.4)[1] * v + Math.max(0, this.hv) * 0.5; this.hop = this.hv = 0; ev.push(['jump', j]); }
     if (this.air) {
-      this.airT += dt; this.vy -= 20 * dt; this.y += this.vy * dt; const g = T.at(this.s, this.d, RAD)[1], gap = T.gapAt(this.s); if (this.y < g - (gap ? 1.4 : 0)) { if (gap || this.y < g - 1.25 || Math.abs(this.d) > LIP) this.fall(ev, 'gap'); else { this.air = false; ev.push(['land', this.airT]); } }
+      this.airT += dt; this.vy -= 20 * dt; this.y += this.vy * dt; const g = T.at(this.s, this.d, RAD)[1], gap = T.gapAt(this.s); if (this.y < g - (gap ? 1.4 : 0)) { if (gap || this.y < g - 1.25) this.fall(ev, 'gap'); else { this.air = false; ev.push(['land', this.airT]); } }
     } else {
       for (const p of T.pads) if (s0 < p.s && this.s >= p.s && (p.wide || Math.abs(this.d - p.d) < 1.5)) { this.boost = p.wide ? 1.1 : 0.9; if (p.wide) this.v = Math.max(this.v, 24); ev.push(['pad']); }
-      for (const p of T.pegs) { const ds = this.s - p.s, dd = this.d - p.d, l = Math.hypot(ds, dd), m = RAD + 0.36; if (l < m && l > 0) { const ns = ds / l, nd = dd / l, vn = this.v * ns + this.w * nd; this.s += ns * (m - l); this.d += nd * (m - l); if (vn < 0) { this.v = Math.max(3, this.v - 1.55 * vn * ns); this.w -= 1.55 * vn * nd; ev.push(['peg', Math.min(1, -vn / 14)]); } } }
-      const e = Math.abs(this.d) - LIP; if (open) { if (e > 0.1) this.fall(ev, 'side'); } else if (e > -0.12) { this.edge += dt; if (e > 0 && this.w * this.d > 0) { if (Math.abs(this.w) > 6 || this.edge > 0.42) this.fall(ev, 'side'); else { this.d = Math.sign(this.d) * LIP; this.v *= 0.96; ev.push(['lip', Math.abs(this.w)]); this.w *= -0.25; } } } else this.edge = Math.max(0, this.edge - dt * 0.7);
+      for (const p of T.pegs) { const ds = this.s - p.s, dd = this.d - p.d, l = Math.hypot(ds, dd), m = RAD + 0.36; if (l < m && l > 0 && this.hop < 1.1) { const ns = ds / l, nd = dd / l, vn = this.v * ns + this.w * nd; this.s += ns * (m - l); this.d += nd * (m - l); if (vn < 0) { this.v = Math.max(3, this.v - 1.55 * vn * ns); this.w -= 1.55 * vn * nd; ev.push(['peg', Math.min(1, -vn / 14)]); } } }
     }
     if (!this.done && this.fell <= 0 && this.s >= T.finish) { this.done = 'finish'; this.time = this.t - (this.s - T.finish) / Math.max(1, this.v); ev.push(['finish']); }
     this.place(); return ev;
   }
-  fall(ev, why) { const T = this.T, f = T.fwd(this.s), r = T.right(this.s), g = T.gapAt(this.s) || T.jumps.find(j => this.s > j.s && this.s < j.s + j.gap + 6); this.place(); this.fv = [0, 1, 2].map(i => f[i] * this.v * 0.8 + r[i] * this.w * 1.2); if (this.air) this.fv[1] = Math.min(this.vy, 0); this.fell = 1.55; this.wet = false; this.falls++; this.boost = 0; this.air = false; this.back = g ? g.s + g.gap + 4 : Math.max(T.start, this.s - 6); ev.push(['fall', why]); }
+  fall(ev, why) { const T = this.T, f = T.fwd(this.s), r = T.right(this.s), g = T.gapAt(this.s) || T.jumps.find(j => this.s > j.s && this.s < j.s + j.gap + 6); this.place(); this.fv = [0, 1, 2].map(i => f[i] * this.v * 0.8 + r[i] * this.w * 1.2); if (this.air) this.fv[1] = Math.min(this.vy, 0); this.fell = 1.55; this.wet = false; this.falls++; this.boost = 0; this.air = false; this.hop = this.hv = 0; this.back = g ? g.s + g.gap + 4 : Math.max(T.start, this.s - 6); ev.push(['fall', why]); }
 }
 
 /* Drives any marble: slow for what is coming, then roll toward the lane it wants. care above 1 is cautious. */
