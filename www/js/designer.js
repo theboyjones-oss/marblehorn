@@ -1,7 +1,7 @@
 /* The track designer: draw the line, set the bends and the length, then drag jumps and loops onto it and tap out a tune. */
 import { clamp, ss, rng, drawn, shape, spot, PART, MAXP, PW } from './plan.js'; import { roomFor, fitted, autoList } from './run.js'; import { PALS, COLS } from './looks.js'; import { pitch } from './sound.js';
 import { $, esc, G, save, show, buzz, wear, corners } from './base.js';
-let home, start, Snd; const NAMES = ['The Wobbler', 'Swirl Drop', 'Pocketful', 'Rattle and Roll', 'Glass Half Full', 'Lost My Marbles', 'The Clacker', 'Round the Twist', 'Ink Spiller', 'Taw and Order'], spotU = (T, s) => T.pz[clamp(Math.round(s / 3), 0, T.n - 1)] / PART;
+let home, start, Snd; const NAMES = ['The Wobbler', 'Swirl Drop', 'Pocketful', 'Rattle and Roll', 'Glass Half Full', 'Lost My Marbles', 'The Clacker', 'Round the Twist', 'Speed Merchant', 'Taw and Order'], spotU = (T, s) => T.pz[clamp(Math.round(s / 3), 0, T.n - 1)] / PART;
 /* ---------- drawing ---------- */
 /* A map seen from above: the start is at the top and you race down the screen. */
 export const D = { prof: null, t: 0.5 }, EX = u => 0.5 + 0.34 * Math.sin(u * 9.2 + 0.4) * ss(0, 0.16, u) * (1 - ss(0.86, 1, u)), TW = ['Sweeping', 'Gentle', 'Natural', 'Tight', 'Hairpins'];
