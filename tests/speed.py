@@ -5,6 +5,6 @@ for(let i=0;i<60*140&&!me.done;i++){me.steer=drive(me,1.0,line(M,me.s+me.v*.35))
 v.r.render=rd;MB.G.hold=false;MB.finish();return [out,me.pos,me.top]}'''
 with sync_playwright() as p:
     b,pg=page(p); pg.goto(URL); pg.wait_for_function("window.MB&&MB.G.mode=='home'"); time.sleep(.8); pg.screenshot(path='/tmp/s/v_home.jpg',type='jpeg',quality=88)
-    o,pos,top=pg.evaluate(JS,'l2r1'); print(list(o),pos,top*2.1*1.25)
+    o,pos,top=pg.evaluate(JS,sys.argv[1] if len(sys.argv)>1 else 'l2r1'); print(list(o),pos,top*2.1*1.25)
     for k,u in o.items(): open(f'/tmp/s/v_{k}.jpg','wb').write(base64.b64decode(u.split(',')[1]))
     time.sleep(1); pg.screenshot(path='/tmp/s/v_res.jpg',type='jpeg',quality=88); print(pg.inner_text('.card')); print('ERR',pg.errs[:5]); b.close()

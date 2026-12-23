@@ -1,6 +1,6 @@
 /* A marble run in three dimensions, and everything that rolls on it. No graphics here, so it can be tested on its own. */
 import { clamp, lerp, ss, rng, shape, quiet, spot, PART } from './plan.js';
-export const RAD = 0.62, LIP = 4.2, SAFE = LIP - 0.34, STEP = 1.5, G = 16, GRADE = 0.15, LOOP = 7.6;
+export const RAD = 0.62, LIP = 6.4, SAFE = LIP - 0.34, STEP = 1.5, G = 16, GRADE = 0.15, LOOP = 7.6;
 /* What hitting the barrier costs: the least and most speed lost, and how long before you can push on again. */
 /* Speed lost to hard steering: smooth is fast. */
 export const SCRUB = 1.1;
@@ -59,7 +59,7 @@ export function build(pts, seed, o) {
   T.corners = S.corners.map(c => ({ ...c, a: T.toRun(c.a), b: T.toRun(c.b), apex: T.toRun(c.apex) })); const vm = new Float64Array(n); for (let i = 0; i < n; i++) { let k = 0; for (let j = -4; j <= 4; j++) k = Math.max(k, Math.abs(K[clamp(i + j, 0, n - 1)])); vm[i] = Math.min(46, Math.sqrt(18.5 / Math.max(k, 1e-4))); } T.vAt = s => mix(vm, s);
   // quieter bits get brass pegs and flat, open stretches
   const busy = (a, b) => T.jumps.some(j => a < j.s + j.gap + 32 && b > j.s - 24) || T.loops.some(l => a < l.s + l.len + 12 && b > l.s - 34), calm = (a, b) => { for (let s = a; s < b; s += 3) if (Math.abs(T.kap(s)) > 1 / 170) return false; return !busy(a, b); };
-  let last = 60; for (let s = 90; s < T.len - 120; s += 7) { if (s - last < 70) continue; const r = rnd(); if (r < 0.14 + 0.12 * diff && calm(s - 6, s + 48)) { T.open.push([s, s + 26 + 16 * diff]); last = s + 40; } else if (r < 0.42 && diff > 0.12 && calm(s - 4, s + 52)) { const m = 2 + Math.round(diff * 2), sg = rnd() < 0.5 ? 1 : -1; for (let i = 0; i < m; i++) T.pegs.push({ s: s + 4 + i * 13, d: sg * (i & 1 ? -1 : 1) * (0.7 + rnd() * 1.3) }); last = s + m * 13; } }
+  let last = 60; for (let s = 90; s < T.len - 120; s += 7) { if (s - last < 70) continue; const r = rnd(); if (r < 0.14 + 0.12 * diff && calm(s - 6, s + 48)) { T.open.push([s, s + 26 + 16 * diff]); last = s + 40; } else if (r < 0.42 && diff > 0.12 && calm(s - 4, s + 52)) { const m = 2 + Math.round(diff * 2), sg = rnd() < 0.5 ? 1 : -1; for (let i = 0; i < m; i++) T.pegs.push({ s: s + 4 + i * 13, d: sg * (i & 1 ? -1 : 1) * (1 + rnd() * 2.2) }); last = s + m * 13; } }
   // the marbled sheet far below follows the general slope
   const z0 = P[0][2], z1 = P[n - 1][2]; T.gs = (P[n - 1][1] - P[0][1]) / Math.max(200, z1 - z0); T.gb = 1e9; for (const p of P) T.gb = Math.min(T.gb, p[1] - T.gs * (p[2] - z0)); T.gb -= 34; T.sea = z => T.gb + T.gs * (z - z0); T.x0 = Math.min(...P.map(p => p[0])); T.x1 = Math.max(...P.map(p => p[0])); T.z0 = Math.min(...P.map(p => p[2])); T.z1 = Math.max(...P.map(p => p[2]));
   T.start = 22; T.finish = T.len - 60;
@@ -78,8 +78,8 @@ export class Marble {
     if (this.fell > 0) { this.fell -= dt; const p = this.p, q = this.fv; q[1] -= 22 * dt; for (let i = 0; i < 3; i++) p[i] += q[i] * dt; if (!this.wet && p[1] < T.sea(p[2])) { this.wet = true; ev.push(['splash', p.slice()]); } if (this.fell <= 0) { this.s = this.back; this.d = this.w = 0; this.v = 13; this.air = false; this.hop = this.hv = 0; this.ghost = 1.3; this.place(); ev.push(['back']); } return ev; }
     const gas = this.done ? -0.9 : clamp(this.gas, -1, this.daze > 0 ? -0.1 : 1), st = this.done ? 0 : clamp(this.steer, -1, 1), fy = T.fwd(this.s)[1], loop = T.loopAt(this.s), open = T.openAt(this.s); let v = this.v, w = this.w;
     if (!this.air) {
-      const [Q0, Q1, Q2, Q3] = this.st, rl = 1 + 0.02 * (Q0 - 3) + 0.013 * (Q2 - 3), c = 0.0038 / (this.f * this.f * rl * rl); let a = -G * 0.72 * fy + (gas > 0 ? 5.6 * (1 - 0.02 * (Q2 - 3)) : 9.5 * (1 + 0.06 * (Q3 - 3))) * gas - st * st * SCRUB * v / 25 - c * v * v - 0.25 + this.draft * 2 - Math.abs(lean(this.d)) * (open ? 0 : 0.5); if (v < 13 && gas > -0.3) a += (13 - v) * 0.5; v += a * dt; const least = this.done ? 0 : loop ? 11 : 6 * Math.min(1, this.t); v = Math.max(least, v);
-      const k = T.kap(this.s); let b = st * (this.hop > 0 ? 7 : 13) * (1 + 0.05 * (Q1 - 3)) - k * v * v * (1 - 0.03 * (Q1 - 3)) + G * Math.sin(T.bank(this.s)) * 0.9 - (open ? 0 : G * lean(this.d)); b -= this.help * (this.d * 1.1 + w * 0.9) * (1 - 0.6 * Math.abs(st)); if (loop) b -= this.d * 6 + w * 3; w = (w + b * dt) * Math.exp(-dt * 0.55);
+      const [Q0, Q1, Q2, Q3] = this.st, rl = 1 + 0.02 * (Q0 - 3) + 0.013 * (Q2 - 3), c = 0.0038 / (this.f * this.f * rl * rl); let a = -G * 0.72 * fy + (gas > 0 ? 5.6 * (1 - 0.02 * (Q2 - 3)) : 9.5 * (1 + 0.06 * (Q3 - 3))) * gas - st * st * SCRUB * v / 25 - c * v * v - 0.25 + this.draft * 3 - Math.abs(lean(this.d)) * (open ? 0 : 0.5); if (v < 13 && gas > -0.3) a += (13 - v) * 0.5; v += a * dt; const least = this.done ? 0 : loop ? 11 : 6 * Math.min(1, this.t); v = Math.max(least, v);
+      const k = T.kap(this.s); let b = st * (this.hop > 0 ? 7 : 13) * (1 + 0.05 * (Q1 - 3)) - k * v * v * (1 - 0.03 * (Q1 - 3)) + G * Math.sin(T.bank(this.s)) * 0.9 - (open ? 0 : G * lean(this.d)); b -= this.help * (this.d * 0.3 + w * 1) * (1 - 0.6 * Math.abs(st)); if (loop) b -= this.d * 6 + w * 3; w = (w + b * dt) * Math.exp(-dt * 0.55);
       if (this.done) { w *= Math.exp(-dt * 2); }
     }
     this.v = v; this.w = w; this.top = Math.max(this.top, v); const s0 = this.s; this.s += v * dt / clamp(1 - T.kap(this.s) * this.d, 0.6, 1.5); this.d += w * dt; if (this.s > T.len - 4) { this.s = T.len - 4; this.v = 0; }
@@ -103,34 +103,36 @@ export class Marble {
 /* Drives any marble: slow for what is coming, then roll toward the lane it wants. care above 1 is cautious. */
 export function drive(r, care, lane) {
   const T = r.T, v = r.v; let lim = 99; for (let q = 0; q < 80; q += 5) { const c = T.vAt(r.s + q) * Math.sqrt(r.f) / care, b = Math.sqrt(c * c + 2 * 7.2 * Math.max(0, q - 4)); if (b < lim) lim = b; } r.gas = clamp((lim - v) * 0.5, -1, 1);
-  let to = lane || 0; for (const p of T.pegs) if (p.s > r.s && p.s - r.s < 20 && Math.abs(to - p.d) < 1.35) to = p.d + (to >= p.d ? 1.5 : -1.5); if (T.openAt(r.s + 10) || T.openAt(r.s)) to = clamp(to, -1.4, 1.4); for (const j of T.jumps) if (j.s > r.s - 1 && j.s - r.s < 40) { to = clamp(to, -1.2, 1.2); if (j.s - r.s < 32) r.gas = Math.max(r.gas, v < (j.kind > 1 ? 27 : 20) ? 1 : -1); }
+  let to = lane || 0; for (const p of T.pegs) if (p.s > r.s && p.s - r.s < 20 && Math.abs(to - p.d) < 1.35) to = p.d + (to >= p.d ? 1.5 : -1.5); if (T.openAt(r.s + 10) || T.openAt(r.s)) to = clamp(to, -3.2, 3.2); for (const j of T.jumps) if (j.s > r.s - 1 && j.s - r.s < 40) { to = clamp(to, -3.4, 3.4); if (j.s - r.s < 32) r.gas = Math.max(r.gas, v < (j.kind > 1 ? 27 : 20) ? 1 : -1); }
   const k = T.kap(r.s + v * 0.12); return clamp(((to - r.d) * 2.6 - r.w * 1.7 + k * v * v * 0.35) / 9, -1, 1);
 }
 
 /* The racing line: go in wide, clip the inside of the bend, and let it run out wide again. */
 export function line(T, s) {
-  let d = 0, w = 0; for (const c of T.corners) { if (c.a > s + 60) break; if (c.b < s - 40) continue; const x = c.apex, L = Math.max(16, (c.b - c.a) / 2), q = (s - x) / L, amp = c.level ? 2.3 : 1.6, near = Math.exp(-Math.abs(q) * 0.7), v = c.dir * amp * (Math.abs(q) < 0.55 ? 1 : Math.abs(q) < 1.7 ? lerp(1, -0.85, ss(0.55, 1.5, Math.abs(q))) : -0.85 * Math.max(0, 1 - (Math.abs(q) - 1.7) / 1.2)); d += v * near; w += near; } return w > 0 ? clamp(d / w, -2.5, 2.5) : 0;
+  let d = 0, w = 0; for (const c of T.corners) { if (c.a > s + 60) break; if (c.b < s - 40) continue; const x = c.apex, L = Math.max(16, (c.b - c.a) / 2), q = (s - x) / L, amp = c.level ? 4.1 : 3, near = Math.exp(-Math.abs(q) * 0.7), v = c.dir * amp * (Math.abs(q) < 0.55 ? 1 : Math.abs(q) < 1.7 ? lerp(1, -0.85, ss(0.55, 1.5, Math.abs(q))) : -0.85 * Math.max(0, 1 - (Math.abs(q) - 1.7) / 1.2)); d += v * near; w += near; } return w > 0 ? clamp(d / w, -4.4, 4.4) : 0;
 }
 export class Race {
   constructor(T, rivals, seed, help, mine) {
-    this.T = T; this.trk = []; this.rnd = rng(seed || 3); this.t = 0; const lanes = [0, -1.9, 1.9, -1.9, 1.9, 0], rows = [0, 4, 4, 8, 8, 12]; if (rivals.length === 1) { lanes.length = 2; lanes[0] = -1.4; lanes[1] = 1.4; rows[1] = 0; }
+    this.T = T; this.trk = []; this.rnd = rng(seed || 3); this.t = 0; const lanes = [0, -3, 3, -1.5, 1.5, 0], rows = [0, 3, 3, 6, 6, 9]; if (rivals.length === 1) { lanes.length = 2; lanes[0] = -1.8; lanes[1] = 1.8; rows[1] = 0; }
     this.all = lanes.map((d, i) => new Marble(T, { s: T.start + rows[i], d, id: i, ai: !!i, name: i ? rivals[i - 1].name : 'You', skill: i ? rivals[i - 1].skill : 1, lane: d, next: 0.5 + i * 0.3, care: 1, off: 0, want: null, look: i * 0.03, keen: 0, help: i ? 0.5 : help == null ? 0.5 : help, st: (i ? rivals[i - 1].st : mine) || EVEN, gst: i ? rivals[i - 1].gst || null : null })); this.me = this.all[0]; this.order();
   }
   order() { const s = this.all.slice().sort((a, b) => a.done && b.done ? a.time - b.time : a.done ? -1 : b.done ? 1 : b.s - a.s); s.forEach((r, i) => { r.pos = i + 1; }); return s; }
   step(real) {
     const dt = real * PACE; this.t += real; const out = [], A = this.all, me = this.me, T = this.T;
     if (!me.done && this.t - real >= this.trk.length / 5 - 1e-9) this.trk.push([me.s, me.d, me.fell > 0 ? 0 : me.air ? Math.max(0, me.p[1] - this.T.at(me.s, me.d, RAD)[1]) : me.hop]);
-    for (const r of A) { let x = 0; if (!r.gst) for (const q of A) if (q !== r && !q.gst && !q.done && q.fell <= 0) { const g = q.s - r.s; if (g > 1.6 && g < 13 && Math.abs(q.d - r.d) < 1.3 && !r.air && r.v > 12) x = Math.max(x, 1 - Math.abs(g - 4) / 11); } r.draft = lerp(r.draft, clamp(x, 0, 1), Math.min(1, dt * 3)); }
+    for (const r of A) { let x = 0; if (!r.gst) for (const q of A) if (q !== r && !q.gst && !q.done && q.fell <= 0) { const g = q.s - r.s; if (g > 1.4 && g < 20 && Math.abs(q.d - r.d) < 1.7 && !r.air && r.v > 12) x = Math.max(x, 1.15 - Math.abs(g - 4) / 17); } const want = clamp(x, 0, 1); r.draft = lerp(r.draft, want, Math.min(1, dt * (want > r.draft ? 3.5 : 0.9))); }
     for (const r of A) {
-      if (r.gst) { this.haunt(r, out); continue; } if (r.ai) { r.f = r.skill; if ((r.next -= dt) < 0) { r.next = 0.8 + this.rnd() * 1.8; r.off = (this.rnd() - 0.5) * 4.4 * (1.25 - r.skill);  r.care = 0.92 + (1 - r.skill) * 0.75 + (this.rnd() < 0.05 ? -0.2 : (this.rnd() - 0.5) * 0.07); }
+      if (r.gst) { this.haunt(r, out); continue; } if (r.ai) { r.f = r.skill; if ((r.next -= dt) < 0) { r.next = 0.8 + this.rnd() * 1.8; r.off = (this.rnd() - 0.5) * 6 * (1.25 - r.skill);  r.care = 0.92 + (1 - r.skill) * 0.75 + (this.rnd() < 0.05 ? -0.2 : (this.rnd() - 0.5) * 0.07); }
         // stuck behind someone slower: look for a clear side and go for it
         if ((r.look -= dt) < 0) { r.look = 0.18; let b = null; for (const q of A) if (q !== r && !q.gst && !q.done && q.fell <= 0) { const g = q.s - r.s; if (g > 0.4 && g < 3 + r.v * 0.32 && Math.abs(q.d - r.d) < 1.45 && (!b || g < b.s - r.s)) b = q; }
-          if (b && (r.f > b.f || r.v > b.v)) { const free = d => Math.abs(d) < 3.1 && !A.some(q => q !== r && q !== b && !q.gst && q.fell <= 0 && Math.abs(q.s - b.s) < 5 && Math.abs(q.d - d) < 1.35), L = line(T, r.s + 12), o = [b.d - 1.75, b.d + 1.75].filter(free).sort((x, y) => Math.abs(x - r.d) + Math.abs(x - L) * 0.5 - Math.abs(y - r.d) - Math.abs(y - L) * 0.5); if (o.length) { r.want = o[0]; r.keen = 0.7; } } else if ((r.keen -= 0.18) < 0) r.want = null; }
-        r.lane = lerp(r.lane, r.want == null ? line(T, r.s + r.v * 0.35) * clamp(r.skill * 2.4 - 1.35, 0.2, 1) + r.off : r.want, Math.min(1, dt * (r.want == null ? 2.6 : 5))); r.steer = drive(r, r.care, r.lane); }
+          if (b && (r.f > b.f || r.v > b.v)) { const free = d => Math.abs(d) < SAFE - 0.9 && !A.some(q => q !== r && q !== b && !q.gst && q.fell <= 0 && Math.abs(q.s - b.s) < 5 && Math.abs(q.d - d) < 1.35), L = line(T, r.s + 12), o = [b.d - 1.9, b.d + 1.9].filter(free).sort((x, y) => Math.abs(x - r.d) + Math.abs(x - L) * 0.5 - Math.abs(y - r.d) - Math.abs(y - L) * 0.5); if (o.length) { r.want = o[0]; r.keen = 0.7; } } else if ((r.keen -= 0.18) < 0) r.want = null; }
+        r.lane = lerp(r.lane, r.want == null ? line(T, r.s + r.v * 0.35) * clamp(r.skill * 2.4 - 1.35, 0.2, 1) + r.off : r.want, Math.min(1, dt * (r.want == null ? 2.6 : 5))); // someone alongside: hold your lane and leave them room
+        let to = r.lane; for (const q of A) if (q !== r && !q.gst && !q.done && q.fell <= 0 && Math.abs(q.s - r.s) < 2.6) { const e = r.d - q.d, sd = e < 0 ? -1 : 1; if (Math.abs(e) < 2.6 && (to - q.d) * sd < 1.65) to = clamp(q.d + sd * 1.65, 0.9 - SAFE, SAFE - 0.9); }
+        r.steer = drive(r, r.care, to); }
       for (const e of r.step(dt)) out.push([r, e]);
     }
     // glass on glass
-    for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) { const a = A[i], b = A[j]; if (a.gst || b.gst || a.fell > 0 || b.fell > 0 || a.ghost > 0 || b.ghost > 0) continue; const ds = a.s - b.s, dd = a.d - b.d, l = Math.hypot(ds, dd); if (l > RAD * 2 || Math.abs(a.p[1] - b.p[1]) > 1.6 + Math.abs(ds)) continue; const ns = l ? ds / l : 1, nd = l ? dd / l : 0, push = (RAD * 2 - l) / 2; a.s += ns * push; b.s -= ns * push; a.d += nd * push; b.d -= nd * push; const vn = (a.v - b.v) * ns + (a.w - b.w) * nd; if (vn < 0) { const J = -vn * 0.93, ma = 1 + 0.17 * (a.st[2] - 3), mb = 1 + 0.17 * (b.st[2] - 3), ka = 2 * mb / (ma + mb), kb = 2 * ma / (ma + mb); a.v = Math.max(2, a.v + J * ns * ka); b.v = Math.max(2, b.v - J * ns * kb); a.w += J * nd * ka; b.w -= J * nd * kb; if (vn < -0.5) out.push([a, ['clack', Math.min(1, -vn / 9), b]]); } }
+    for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) { const a = A[i], b = A[j]; if (a.gst || b.gst || a.fell > 0 || b.fell > 0 || a.ghost > 0 || b.ghost > 0) continue; const ds = a.s - b.s, dd = a.d - b.d, l = Math.hypot(ds, dd); if (l > RAD * 2 || Math.abs(a.p[1] - b.p[1]) > 1.6 + Math.abs(ds)) continue; const ns = l ? ds / l : 1, nd = l ? dd / l : 0, push = (RAD * 2 - l) / 2; a.s += ns * push; b.s -= ns * push; a.d += nd * push; b.d -= nd * push; const vn = (a.v - b.v) * ns + (a.w - b.w) * nd; if (vn < 0) { const J = -vn * lerp(0.62, 0.9, ns * ns), ma = 1 + 0.17 * (a.st[2] - 3), mb = 1 + 0.17 * (b.st[2] - 3), ka = 2 * mb / (ma + mb), kb = 2 * ma / (ma + mb); a.v = Math.max(2, a.v + J * ns * ka); b.v = Math.max(2, b.v - J * ns * kb); a.w += J * nd * ka; b.w -= J * nd * kb; if (vn < -0.5) out.push([a, ['clack', Math.min(1, -vn / 9), b]]); } }
     this.order(); return out;
   }
   /* A friend's ghost: no physics, just their run played back. */
