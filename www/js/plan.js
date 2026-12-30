@@ -9,29 +9,29 @@ export function course(seed, diff, length) {
   for (let tryN = 0; tryN < 60; tryN++) {
     const r = rng(seed * 97 + tryN * 7919), ks = [], put = (n, f) => { for (let i = 0; i < n; i++) ks.push(f(i / n)); }; let th = 0, sgn = r() < 0.5 ? 1 : -1, slow = 0; put(26, () => 0);
     while (ks.length * DS < length - 150) {
-      const q = r(), kind = q < 0.30 + diff * 0.22 ? 'slow' : q < 0.66 ? 'mid' : 'fast', R = kind === 'slow' ? lerp(24, 13.5, diff) + r() * 5 : kind === 'mid' ? lerp(52, 32, diff) + r() * 14 : 85 + r() * 50, max = kind === 'slow' ? lerp(70, 135, diff) : kind === 'mid' ? 70 : 42, min = kind === 'slow' ? 55 : 24;
+      const q = r(), kind = q < 0.30 + diff * 0.22 ? 'slow' : q < 0.66 ? 'mid' : 'fast', R = kind === 'slow' ? lerp(30, 20, diff) + r() * 6 : kind === 'mid' ? lerp(58, 38, diff) + r() * 14 : 85 + r() * 50, max = kind === 'slow' ? lerp(70, 135, diff) : kind === 'mid' ? 70 : 42, min = kind === 'slow' ? 55 : 24;
       sgn = th * sgn > 0.5 ? -sgn : r() < 0.82 ? -sgn : sgn; let a = (min + r() * (max - min)) * Math.PI / 180; const lim = 1.75; if (Math.abs(th + sgn * a) > lim) { if (Math.sign(th) === sgn) { sgn = -sgn; } a = Math.min(a, Math.abs(sgn * lim - th)); } if (a < 0.2) continue;
       const n = Math.max(4, Math.round(a * R * 1.35 / DS)), w = i => ss(0, 0.3, i) * (1 - ss(0.7, 1, i)); let sum = 0; for (let i = 0; i < n; i++) sum += w(i / n); const k = sgn * a / (sum * DS); put(n, i => k * w(i)); th += sgn * a; if (kind === 'slow') slow++;
       put(Math.round((kind === 'fast' ? 14 : lerp(46, 22, diff)) / DS + r() * (r() < 0.3 ? 40 : 12)), () => 0);
     }
     put(24, i => -th / (24 * DS)); put(26, () => 0);
     const p = [[0, 0]]; let h = 0; for (const k of ks) { h += k * DS; const q = p[p.length - 1]; p.push([q[0] + Math.sin(h) * DS, q[1] + Math.cos(h) * DS]); }
-    const xs = p.map(q => q[0]), wide = Math.max(...xs) - Math.min(...xs); if (wide > 330 || slow < 1 + diff * 3 || p[p.length - 1][1] < length * 0.3) continue; let ok = true; for (let i = 0; i < p.length && ok; i += 3) for (let j = i + 24; j < p.length; j += 3) if (Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]) < 36) { ok = false; break; } if (ok) return p;
+    const xs = p.map(q => q[0]), wide = Math.max(...xs) - Math.min(...xs); if (wide > 330 || slow < 1 + diff * 3 || p[p.length - 1][1] < length * 0.3) continue; let ok = true; for (let i = 0; i < p.length && ok; i += 3) for (let j = i + 24; j < p.length; j += 3) if (Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]) < 42) { ok = false; break; } if (ok) return p;
   }
   return course(seed + 1000, Math.max(0, diff - 0.15), length);
 }
 /* How a drawing is read: tight 0 is sweeping and flat out, 0.5 is the original feel, 1 swings wide into hairpins. */
-export const bends = t => t < 0.5 ? { A: lerp(190, 270, t * 2), R: 80 * Math.pow(17 / 80, t * 2) } : { A: lerp(270, 390, t * 2 - 1), R: lerp(17, 13.5, t * 2 - 1) };
+export const bends = t => t < 0.5 ? { A: lerp(190, 270, t * 2), R: 84 * Math.pow(23 / 84, t * 2) } : { A: lerp(270, 390, t * 2 - 1), R: lerp(23, 19.5, t * 2 - 1) };
 /* A course from a finger drawing: the line itself, seen from above. */
 export function drawn(prof, tight) {
   const t = tight == null ? 0.5 : clamp(tight, 0, 1), ends = tight == null ? 0 : 55; if (t > 0.5) { const k = knees(prof, 0.09), w = Math.pow(t * 2 - 1, 0.75); prof = Array.from(prof, (v, i) => lerp(v, k[i], w)); }
   let { A, R } = bends(t), p = trace(prof, A, R, t, ends); if (t <= 0.5) return p;
   // wide swings must not run into themselves or go on for ever
-  for (let k = 0; k < 9 && (p.length * DS > 4300 * prof.length / PW || crowded(p)); k++) { A *= 0.9; R = Math.min(20, R * 1.05); p = trace(prof, A, R, t, ends); } return p;
+  for (let k = 0; k < 9 && (p.length * DS > 4300 * prof.length / PW || crowded(p)); k++) { A *= 0.9; R = Math.min(26, R * 1.05); p = trace(prof, A, R, t, ends); } return p;
 }
 /* The same line as straights joined at its turning points, which is what makes a bend sharp. */
 function knees(a, eps) { const n = a.length, o = new Array(n), go = (i, j) => { let m = 0, q = -1; for (let k = i + 1; k < j; k++) { const d = Math.abs(a[k] - lerp(a[i], a[j], (k - i) / (j - i))); if (d > m) { m = d; q = k; } } if (m > eps) { go(i, q); go(q, j); } else for (let k = i; k <= j; k++) o[k] = lerp(a[i], a[j], (k - i) / (j - i)); }; go(0, n - 1); return o; }
-function crowded(p) { for (let i = 0; i < p.length; i += 3) for (let j = i + 22; j < p.length; j += 3) if (Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]) < 27) return true; return false; }
+function crowded(p) { for (let i = 0; i < p.length; i += 3) for (let j = i + 22; j < p.length; j += 3) if (Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]) < 34) return true; return false; }
 /* ends: how gently the track must leave the start and reach the finish */
 function trace(prof, A, R0, t, ends) {
   const N = prof.length, soft = t < 0.5 ? Math.round(lerp(240, 14, Math.sqrt(t * 2))) : 14; let p = []; for (let i = -8; i < N + 8; i++) p.push([(0.5 - prof[clamp(i, 0, N - 1)]) * A, i * PART / PW]);

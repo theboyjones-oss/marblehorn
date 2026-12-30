@@ -1,6 +1,6 @@
 /* A marble run in three dimensions, and everything that rolls on it. No graphics here, so it can be tested on its own. */
 import { clamp, lerp, ss, rng, shape, quiet, spot, PART } from './plan.js';
-export const RAD = 0.62, LIP = 9, SAFE = LIP - 0.34, STEP = 1.5, G = 16, GRADE = 0.15, LOOP = 10;
+export const RAD = 0.62, LIP = 12.5, SAFE = LIP - 0.34, STEP = 1.5, G = 16, GRADE = 0.15, LOOP = 12;
 /* Speed lost to hard steering: smooth is fast. */
 export const SCRUB = 1.1;
 /* The kerb: how fast you must be sliding outward to go over it. Then how long until you are dropped back on, how much speed you keep, and from how high you drop. */
@@ -12,7 +12,7 @@ export const EVEN = [3, 3, 3, 3];
 const LOOPLEN = 2 * Math.PI * LOOP, SIDE = LIP * 2 + 2.6;
 
 /* The chute is a shallow gutter: nearly flat in the middle, steep at the edges. */
-export const DEEP = 2.7, dip = d => DEEP * Math.pow(Math.min(1.15, Math.abs(d) / LIP), 3);
+export const DEEP = 3.5, dip = d => DEEP * Math.pow(Math.min(1.15, Math.abs(d) / LIP), 3);
 const lean = d => Math.sign(d) * DEEP * 3 / LIP * Math.pow(Math.min(1, Math.abs(d) / LIP), 2);
 export const GAP = [0, 7, 13], KICK = [0, 1.75, 2.7];
 
@@ -102,24 +102,24 @@ export class Marble {
     const T = this.T, f = T.fwd(this.s), r = T.right(this.s); this.place(); this.fv = [0, 1, 2].map(i => f[i] * this.v * 0.9 + r[i] * this.w * 1.3); this.fv[1] = this.air ? Math.min(this.vy, 0) : this.fv[1] + 4.5; this.fell = EDGE.out; this.wet = false; this.falls++; this.air = false;
     // where to come back: a little further on, clear of any gap or loop, and quick enough for whatever is next
     let s = this.s + this.v * EDGE.on, v = clamp(this.v * EDGE.keep, 12, 22); const j = T.jumps.find(j => s > j.s - 16 && this.s < j.s + j.gap + 6), l = T.loops.find(l => s > l.s - 8 && this.s < l.s + l.len + 2); if (j) { s = j.s + j.gap + 5; } else if (l) { s = Math.max(this.s, l.s - 8); v = Math.max(v, 24); } else if (T.jumps.some(j => j.s > s && j.s - s < 70)) v = Math.max(v, 25);
-    s = Math.max(this.s, Math.min(s, T.finish - 4)); this.back = { s0: this.s, d0: this.d, s, d: clamp(this.d * 0.25, -2, 2), v }; ev.push(['fall', why]);
+    s = Math.max(this.s, Math.min(s, T.finish - 4)); this.back = { s0: this.s, d0: this.d, s, d: clamp(this.d * 0.35, -4, 4), v }; ev.push(['fall', why]);
   }
 }
 
 /* Drives any marble: slow for what is coming, then roll toward the lane it wants. care above 1 is cautious. */
 export function drive(r, care, lane) {
   const T = r.T, v = r.v; let lim = 99; for (let q = 0; q < 80; q += 5) { const c = T.vAt(r.s + q) * Math.sqrt(r.f) / care, b = Math.sqrt(c * c + 2 * 7.2 * Math.max(0, q - 4)); if (b < lim) lim = b; } r.gas = clamp((lim - v) * 0.5, -1, 1);
-  let to = lane || 0; if (T.openAt(r.s + 10) || T.openAt(r.s)) to = clamp(to, -4.5, 4.5); for (const j of T.jumps) if (j.s > r.s - 1 && j.s - r.s < 40) { to = clamp(to, -4.8, 4.8); if (j.s - r.s < 32) r.gas = Math.max(r.gas, v < (j.kind > 1 ? 27 : 20) ? 1 : -1); }
+  let to = lane || 0; if (T.openAt(r.s + 10) || T.openAt(r.s)) to = clamp(to, -7, 7); for (const j of T.jumps) if (j.s > r.s - 1 && j.s - r.s < 40) { to = clamp(to, -7, 7); if (j.s - r.s < 32) r.gas = Math.max(r.gas, v < (j.kind > 1 ? 27 : 20) ? 1 : -1); }
   const k = T.kap(r.s + v * 0.12); return clamp(((to - r.d) * 2.6 - r.w * 1.7 + k * v * v * 0.35) / 9, -1, 1);
 }
 
 /* The racing line: go in wide, clip the inside of the bend, and let it run out wide again. */
 export function line(T, s) {
-  let d = 0, w = 0; for (const c of T.corners) { if (c.a > s + 60) break; if (c.b < s - 40) continue; const x = c.apex, L = Math.max(16, (c.b - c.a) / 2), q = (s - x) / L, amp = c.level ? 5.6 : 4.2, near = Math.exp(-Math.abs(q) * 0.7), v = c.dir * amp * (Math.abs(q) < 0.55 ? 1 : Math.abs(q) < 1.7 ? lerp(1, -0.85, ss(0.55, 1.5, Math.abs(q))) : -0.85 * Math.max(0, 1 - (Math.abs(q) - 1.7) / 1.2)); d += v * near; w += near; } return w > 0 ? clamp(d / w, -6, 6) : 0;
+  let d = 0, w = 0; for (const c of T.corners) { if (c.a > s + 60) break; if (c.b < s - 40) continue; const x = c.apex, L = Math.max(16, (c.b - c.a) / 2), q = (s - x) / L, amp = c.level ? 8 : 6, near = Math.exp(-Math.abs(q) * 0.7), v = c.dir * amp * (Math.abs(q) < 0.55 ? 1 : Math.abs(q) < 1.7 ? lerp(1, -0.85, ss(0.55, 1.5, Math.abs(q))) : -0.85 * Math.max(0, 1 - (Math.abs(q) - 1.7) / 1.2)); d += v * near; w += near; } return w > 0 ? clamp(d / w, -8.6, 8.6) : 0;
 }
 export class Race {
   constructor(T, rivals, seed, help, mine) {
-    this.T = T; this.trk = []; this.rnd = rng(seed || 3); this.t = 0; const lanes = [0, -4, 4, -2, 2, 0], rows = [0, 3, 3, 6, 6, 9]; if (rivals.length === 1) { lanes.length = 2; lanes[0] = -2.4; lanes[1] = 2.4; rows[1] = 0; }
+    this.T = T; this.trk = []; this.rnd = rng(seed || 3); this.t = 0; const lanes = [0, -5, 5, -2.5, 2.5, 0], rows = [0, 3, 3, 6, 6, 9]; if (rivals.length === 1) { lanes.length = 2; lanes[0] = -2.4; lanes[1] = 2.4; rows[1] = 0; }
     this.all = lanes.map((d, i) => new Marble(T, { s: T.start + rows[i], d, id: i, ai: !!i, name: i ? rivals[i - 1].name : 'You', skill: i ? rivals[i - 1].skill : 1, lane: d, next: 0.5 + i * 0.3, care: 1, off: 0, want: null, look: i * 0.03, keen: 0, help: i ? 0.5 : help == null ? 0.5 : help, st: (i ? rivals[i - 1].st : mine) || EVEN, gst: i ? rivals[i - 1].gst || null : null })); this.me = this.all[0]; this.order();
   }
   order() { const s = this.all.slice().sort((a, b) => a.done && b.done ? a.time - b.time : a.done ? -1 : b.done ? 1 : b.s - a.s); s.forEach((r, i) => { r.pos = i + 1; }); return s; }
@@ -128,7 +128,7 @@ export class Race {
     if (!me.done && this.t - real >= this.trk.length / 5 - 1e-9) this.trk.push([me.s, me.d, me.fell > 0 ? 0 : me.air ? Math.max(0, me.p[1] - this.T.at(me.s, me.d, RAD)[1]) : 0]);
     for (const r of A) { let x = 0; if (!r.gst) for (const q of A) if (q !== r && !q.gst && !q.done && q.fell <= 0) { const g = q.s - r.s; if (g > 1.4 && g < 20 && Math.abs(q.d - r.d) < 1.7 && !r.air && r.v > 12) x = Math.max(x, 1.15 - Math.abs(g - 4) / 17); } const want = clamp(x, 0, 1); r.draft = lerp(r.draft, want, Math.min(1, dt * (want > r.draft ? 3.5 : 0.9))); }
     for (const r of A) {
-      if (r.gst) { this.haunt(r, out); continue; } if (r.ai) { r.f = r.skill; if ((r.next -= dt) < 0) { r.next = 0.8 + this.rnd() * 1.8; r.off = (this.rnd() - 0.5) * 8 * (1.25 - r.skill);  r.care = 0.8 + (1 - r.skill) * 1.5 + (this.rnd() < 0.05 ? -0.2 : (this.rnd() - 0.5) * 0.07); }
+      if (r.gst) { this.haunt(r, out); continue; } if (r.ai) { r.f = r.skill; if ((r.next -= dt) < 0) { r.next = 0.8 + this.rnd() * 1.8; r.off = (this.rnd() - 0.5) * 11 * (1.25 - r.skill);  r.care = 0.8 + (1 - r.skill) * 1.5 + (this.rnd() < 0.05 ? -0.2 : (this.rnd() - 0.5) * 0.07); }
         // stuck behind someone slower: look for a clear side and go for it
         if ((r.look -= dt) < 0) { r.look = 0.18; let b = null; for (const q of A) if (q !== r && !q.gst && !q.done && q.fell <= 0) { const g = q.s - r.s; if (g > 0.4 && g < 3 + r.v * 0.32 && Math.abs(q.d - r.d) < 1.45 && (!b || g < b.s - r.s)) b = q; }
           if (b && (r.f > b.f || r.v > b.v)) { const free = d => Math.abs(d) < SAFE - 1.4 && !A.some(q => q !== r && q !== b && !q.gst && q.fell <= 0 && Math.abs(q.s - b.s) < 5 && Math.abs(q.d - d) < 1.35), L = line(T, r.s + 12), o = [b.d - 1.9, b.d + 1.9].filter(free).sort((x, y) => Math.abs(x - r.d) + Math.abs(x - L) * 0.5 - Math.abs(y - r.d) - Math.abs(y - L) * 0.5); if (o.length) { r.want = o[0]; r.keen = 0.7; } } else if ((r.keen -= 0.18) < 0) r.want = null; }
