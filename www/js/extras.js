@@ -1,5 +1,5 @@
 /* Everything around the race: the bag of marbles, keepsies and challenges. */
-import { $, esc, ORD, clock, G, save, pts, show, buzz, wear, seedOf, load } from './base.js'; import { PALS, FIRST } from './looks.js'; import { LEAGUES, trackId, trackOf } from './leagues.js';
+import { $, esc, clock, G, save, show, buzz, wear, seedOf, load, okGhosts } from './base.js'; import { PALS } from './looks.js'; import { trackId, trackOf } from './leagues.js';
 import { MARBLES, TIERS, QUAL, marble, offers } from './marbles.js'; import { pack, unpack } from './share.js';
 const APP = window.Native || null, GET = 'https://github.com/theboyjones-oss/marblehorn/releases/latest/download/Marblehorn.apk'; let A = {}; export const wire = a => { A = a; };
 const pic = {}; export function pics(ids) { const need = ids.filter(i => !pic[i]); if (need.length) A.view.pics(need.map(i => marble(i).look), PALS[8], 132).forEach((u, k) => { pic[need[k]] = u; }); return ids.map(i => pic[i]); }
@@ -38,7 +38,7 @@ export const keepNews = (k, won, gift) => won ? `<p class="news good">${esc(marb
 export function forfeit(k, dlg, go, stay) { dlg.innerHTML = `<h2>Give up?</h2><p>If you leave now, ${esc(k.name)} keeps your ${esc(marble(k.stake).name)}.</p><button class="btn" id="ok">Keep racing</button><button class="btn alt" id="no">Give it up</button>`; dlg.showModal(); $('#ok').onclick = () => { shut(dlg); if (stay) stay(); }; $('#no').onclick = () => { shut(dlg); settle(k, false); go(); }; }
 
 /* ---------- challenges ---------- */
-const ghosts = load('ghosts', {}); export const ghostOf = id => ghosts[id], keepGhost = (id, t, run) => { const o = ghosts[id]; if (o && o.t <= t) return; ghosts[id] = { t, run }; save('ghosts', ghosts); }, dropGhost = id => { delete ghosts[id]; save('ghosts', ghosts); };
+const ghosts = okGhosts(load('ghosts', {})); export const ghostOf = id => ghosts[id], keepGhost = (id, t, run) => { const o = ghosts[id]; if (o && o.t <= t) return; ghosts[id] = { t, run }; save('ghosts', ghosts); }, dropGhost = id => { delete ghosts[id]; save('ghosts', ghosts); };
 export const OLD = 'That challenge is from an older Marblehorn, before the tracks got wider. Ask your friend to update and send a new one.';
 const nameOf = c => c.track.prof ? c.track.name : trackOf(trackId(c.track.l, c.track.r)).name; export const trackFor = c => c.track.prof ? c.track : trackOf(trackId(c.track.l, c.track.r));
 function askName(dlg, done) { if (G.set.name) return done(); dlg.innerHTML = `<form method="dialog"><h2>Who’s the challenge from?</h2><p>Your friend will see this name on your ghost.</p><input id="nm" maxlength="16" aria-label="Your name" autocomplete="off"><button class="btn" id="ok">Next</button><button class="btn alt" id="no" type="button">Cancel</button></form>`; dlg.showModal(); $('#nm').focus(); $('#ok').onclick = e => { e.preventDefault(); const v = $('#nm').value.trim(); if (!v) return; G.set.name = v; save('set', G.set); shut(dlg); done(); }; $('#no').onclick = () => shut(dlg); }

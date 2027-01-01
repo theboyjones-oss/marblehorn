@@ -13,11 +13,9 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Vibrator;
-import android.util.Base64;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -247,21 +245,6 @@ public class MainActivity extends Activity implements SensorEventListener {
         }
         @JavascriptInterface public String version() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return ""; }
-        }
-        @JavascriptInterface public void shareFile(String name, String mime, String b64) {
-            File dir = new File(getCacheDir(), "share");
-            dir.mkdirs();
-            File[] old = dir.listFiles();
-            if (old != null) for (File f : old) if (System.currentTimeMillis() - f.lastModified() > 86400000L) f.delete();
-            File f = new File(dir, name.replaceAll("[^A-Za-z0-9_. -]", ""));
-            try {
-                FileOutputStream o = new FileOutputStream(f);
-                try { o.write(Base64.decode(b64, Base64.DEFAULT)); } finally { o.close(); }
-            } catch (IOException e) { return; }
-            Uri u = new Uri.Builder().scheme("content").authority(getPackageName() + ".share").appendPath(f.getName()).build();
-            Intent i = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            i.setClipData(ClipData.newRawUri(name, u));
-            launch(Intent.createChooser(i, "Share your print"));
         }
         @JavascriptInterface public void shareText(String text) {
             launch(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Challenge a friend"));

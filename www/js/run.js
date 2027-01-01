@@ -1,5 +1,5 @@
 /* A marble run in three dimensions, and everything that rolls on it. No graphics here, so it can be tested on its own. */
-import { clamp, lerp, ss, rng, shape, quiet, spot, PART } from './plan.js';
+import { clamp, lerp, ss, rng, shape, quiet, spot } from './plan.js';
 export const RAD = 0.62, LIP = 12.5, SAFE = LIP - 0.34, STEP = 1.5, G = 16, GRADE = 0.15, LOOP = 12;
 /* Speed lost to hard steering: smooth is fast. */
 export const SCRUB = 1.1;

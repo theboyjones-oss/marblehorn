@@ -1,6 +1,8 @@
 /* Challenges: a track and the run to beat, packed into a short line of text that fits in a message. */
 import { PW, MAXP, clamp } from './plan.js'; import { KINDS, COLS, PALS } from './looks.js';
 const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', HZ = 5;
+/* The longest run that fits in a challenge: ten minutes. */
+export const LONGEST = 3000;
 const to64 = b => { let o = ''; for (let i = 0; i < b.length; i += 3) { const n = b[i] << 16 | (b[i + 1] || 0) << 8 | (b[i + 2] || 0); o += A[n >> 18] + A[n >> 12 & 63] + (i + 1 < b.length ? A[n >> 6 & 63] : '') + (i + 2 < b.length ? A[n & 63] : ''); } return o; };
 const from64 = s => { const o = []; let n = 0, k = 0; for (const c of s) { const v = A.indexOf(c); if (v < 0) throw 0; n = n << 6 | v; k += 6; if (k >= 8) { k -= 8; o.push(n >> k & 255); n &= (1 << k) - 1; } } return o; };
 class Out { constructor() { this.b = []; } u8(v) { this.b.push(clamp(Math.round(v), 0, 255)); } n(v) { v = Math.max(0, Math.round(v)); while (v > 127) { this.b.push(v & 127 | 128); v = Math.floor(v / 128); } this.b.push(v); } z(v) { v = Math.round(v); this.n(v < 0 ? -v * 2 - 1 : v * 2); } s(t) { const b = [...new TextEncoder().encode(t)].slice(0, 90); this.n(b.length); this.b.push(...b); } }
@@ -10,7 +12,7 @@ const sum = b => b.reduce((a, v, i) => (a + v * (i % 7 + 1)) & 0xffff, 0x2a);
 /* A run, five times a second: how far along, how far across, and how high off the track. */
 export function packRun(trk) { const o = new Out(); o.n(trk.length); let s = 0; for (const [a, d] of trk) { const q = clamp(Math.round((a - s) * 10), 0, 255); o.u8(q); s += q / 10; o.u8((d + 12.7) * 10); } const hi = trk.map((q, i) => [i, q[2]]).filter(q => q[1] > 0.15); o.n(hi.length); let l = 0; for (const [i, h] of hi) { o.n(i - l); o.u8(h * 10); l = i; } return to64(o.b); }
 export function unpackRun(code, time, start, finish) {
-  const q = new In(from64(code)), n = q.n(3000), S = [], D = [], H = new Array(n).fill(0); let s = 0; for (let i = 0; i < n; i++) { s += q.u8() / 10; S.push(s); D.push(q.u8() / 10 - 12.7); } let l = 0; for (let k = q.n(3000); k > 0; k--) { l += q.n(3000); H[l] = q.u8() / 10; } if (n < 2) throw 0;
+  const q = new In(from64(code)), n = q.n(LONGEST), S = [], D = [], H = new Array(n).fill(0); let s = 0; for (let i = 0; i < n; i++) { s += q.u8() / 10; S.push(s); D.push(q.u8() / 10 - 12.7); } let l = 0; for (let k = q.n(LONGEST); k > 0; k--) { l += q.n(LONGEST); H[l] = q.u8() / 10; } if (n < 2) throw 0;
   const at = i => i < n && i / HZ < time ? [i / HZ, S[i], D[i], H[i]] : [time, finish, D[n - 1], 0], last = Math.ceil(time * HZ - 1e-6), P = i => at(clamp(i, 0, last)), vel = i => { const a = P(i - 1), b = P(i + 1); return b[0] > a[0] ? [(b[1] - a[1]) / (b[0] - a[0]), (b[2] - a[2]) / (b[0] - a[0])] : [0, 0]; };
   return { time, at(t) { const i = clamp(Math.floor(t * HZ), 0, last - 1), a = P(i), b = P(i + 1), w = Math.max(1e-3, b[0] - a[0]), u = clamp((t - a[0]) / w, 0, 1), va = vel(i), vb = vel(i + 1), h = (p, q, m, o) => { const u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * p + (u3 - 2 * u2 + u) * m * w + (3 * u2 - 2 * u3) * q + (u3 - u2) * o * w; }; return [clamp(h(a[1], b[1], va[0], vb[0]), 0, finish), clamp(h(a[2], b[2], va[1], vb[1]), -12.3, 12.3), Math.max(0, a[3] + (b[3] - a[3]) * u), va[0] + (vb[0] - va[0]) * u]; } };
 }

@@ -1,7 +1,7 @@
 /* Plans: the shape of a track seen from above, made from a seed or from a finger drawing. */
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 export function rng(s) { s = (s >>> 0) || 1; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-export const DS = 3, HALF = 5.6, WALL = HALF + 6.6, CELL = 3, GRADE = 0.17, GRIP = 17, PW = 160, PART = 1250, MAXP = 5;
+export const DS = 3, GRADE = 0.17, GRIP = 17, PW = 160, PART = 1250, MAXP = 5;
 
 /* ---------- shapes ---------- */
 /* A course from a list of corners: difficulty 0 to 1 decides how tight and how many. */
@@ -43,7 +43,7 @@ function turn(p, i) { const a = p[i - 1], b = p[i], c = p[i + 1], x = b[0] - a[0
 
 /* ---------- headings, bends and corners ---------- */
 export function shape(pts) {
-  const T = {}, n = T.n = pts.length, Len = T.len = (n - 1) * DS, px = T.px = new Float64Array(n), pz = T.pz = new Float64Array(n), th = T.th = new Float64Array(n), kp = T.k = new Float64Array(n);
+  const T = {}, n = T.n = pts.length; T.len = (n - 1) * DS; const px = T.px = new Float64Array(n), pz = T.pz = new Float64Array(n), th = T.th = new Float64Array(n), kp = T.k = new Float64Array(n);
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; pts.forEach(([x, z], i) => { px[i] = x; pz[i] = z; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); });
   for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); th[i] = Math.atan2(px[b] - px[a], pz[b] - pz[a]); }
   for (let i = 1; i < n; i++) { while (th[i] - th[i - 1] > Math.PI) th[i] -= 2 * Math.PI; while (th[i] - th[i - 1] < -Math.PI) th[i] += 2 * Math.PI; }
@@ -56,6 +56,5 @@ export function shape(pts) {
 /* Is the plan straight enough between two points? */
 export function quiet(T, a, b, R) { for (let i = Math.max(0, a / DS | 0); i <= Math.min(T.n - 1, b / DS); i++) if (Math.abs(T.k[i]) > 1 / R) return false; return true; }
 /* Jumps you place yourself are kept as [how far down the drawing, size 1 or 2]. A jump needs a clear run and somewhere to land. */
-export const spot = (T, u) => { const z = u * PART; let a = 0, b = T.n - 1; while (a < b) { const m = (a + b) >> 1; T.pz[m] < z ? a = m + 1 : b = m; } return a * DS; }, spotU = (T, s) => T.pz[clamp(Math.round(s / DS), 0, T.n - 1)] / PART;
-export const jumpOk = (T, s, size) => s < 90 ? 'start' : s > T.len - (size > 1 ? 175 : 150) ? 'finish' : quiet(T, s - 22, s + (size > 1 ? 78 : 56), 75) ? '' : 'bend';
+export const spot = (T, u) => { const z = u * PART; let a = 0, b = T.n - 1; while (a < b) { const m = (a + b) >> 1; T.pz[m] < z ? a = m + 1 : b = m; } return a * DS; };
 export const vmaxOf = k => Math.min(46, Math.sqrt(GRIP * 1.12 / Math.max(k, 1e-4)));
